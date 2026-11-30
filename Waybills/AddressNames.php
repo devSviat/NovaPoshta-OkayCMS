@@ -32,6 +32,23 @@ final class AddressNames
         return $type === null ? self::normalize($street) : $rest;
     }
 
+    /**
+     * Чи є кожне слово назви в тексті, незалежно від порядку: покупці пишуть «Миколи Корищенка»,
+     * довідник Нової Пошти — «Корищенка Миколи».
+     */
+    public static function hasAllWords(string $text, string $name): bool
+    {
+        $words = self::words($name);
+
+        return $words !== [] && array_diff($words, self::words($text)) === [];
+    }
+
+    /** @return list<string> слова в нижньому регістрі, без розділових знаків */
+    public static function words(string $value): array
+    {
+        return preg_split("/[^\\p{L}\\d']+/u", self::normalize($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
     /** Канонічний тип (`вул`, `просп`…) назви вулиці або самого типу; null, коли його не вказано. */
     public static function streetType(string $street): ?string
     {

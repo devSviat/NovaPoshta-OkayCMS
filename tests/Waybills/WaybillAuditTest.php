@@ -92,6 +92,27 @@ class WaybillAuditTest extends TestCase
         self::assertSame(['service_type'], self::kinds(WaybillAudit::compare(W::point(), W::fixture('status_address'))));
     }
 
+    /** Покупець пише «ім'я прізвище», довідник НП — «прізвище ім'я»: це та сама вулиця. */
+    public function testStreetWordsInAnotherOrderAreTheSameStreet(): void
+    {
+        $draft = W::address(['settlementName' => 'місто Запоріжжя', 'street' => 'вул. Миколи Корищенка', 'house' => '10', 'flat' => '11']);
+        $status = ['CityRecipient' => 'Запоріжжя', 'RecipientAddress' => 'Запоріжжя, вул. Корищенка Миколи, 10,  кв. 11'] + W::fixture('status_address');
+
+        self::assertSame('verified', WaybillAudit::compare($draft, $status)->status);
+        self::assertSame('verified', WaybillAudit::compare($draft, ['RecipientAddress' => 'Вул. Корищенка Миколи буд. 10, кв. 11'] + $status)->status);
+    }
+
+    /** Схожа вулиця, де бракує слова із замовленого, — інша вулиця; менеджер бачить і квартиру. */
+    public function testSimilarStreetMissingAWordIsAnotherStreet(): void
+    {
+        $draft = W::address(['settlementName' => 'місто Запоріжжя', 'street' => 'вул. Миколи Корищенка', 'house' => '10', 'flat' => '11']);
+        $status = ['CityRecipient' => 'Запоріжжя', 'RecipientAddress' => 'Запоріжжя, вул. Корищенка (Кузнецова), 10,  кв. 11'] + W::fixture('status_address');
+        $audit = WaybillAudit::compare($draft, $status);
+
+        self::assertSame(['address'], self::kinds($audit));
+        self::assertSame('вул. Миколи Корищенка, 10, кв. 11', $audit->findings[0]['expected']);
+    }
+
     public function testLiftingCannotBeReadBack(): void
     {
         $audit = WaybillAudit::compare(W::address(['lifting' => true, 'floor' => 5]), W::fixture('status_address'));
