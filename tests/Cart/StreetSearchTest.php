@@ -54,6 +54,30 @@ class StreetSearchTest extends TestCase
         self::assertSame(5, $this->http->requests()[0]->timeoutSeconds);
     }
 
+    /** «Миколи Корищенка» в довіднику НП записана як «Корищенка Миколи»; пошук за цілим рядком її не знаходить. */
+    public function testWordsInAnotherOrderFoundByTheLongestWord(): void
+    {
+        $this->http->json(200, ['success' => true, 'data' => [], 'errors' => []]);
+        $this->http->json(200, ['success' => true, 'data' => [
+            ['Ref' => '0f0d85b0-0000-4000-8000-000000000002', 'Description' => 'Корищенка (Кузнецова)', 'StreetsType' => 'вул.'],
+            ['Ref' => '0f0d85b0-0000-4000-8000-000000000003', 'Description' => 'Корищенка Миколи', 'StreetsType' => 'вул.'],
+        ], 'errors' => []]);
+
+        self::assertSame(['streets' => [['ref' => '0f0d85b0-0000-4000-8000-000000000003', 'name' => 'вул. Корищенка Миколи']], 'problem' => null], $this->find('Миколи Корищенка'));
+        self::assertSame(['Миколи Корищенка', 'Корищенка'], array_map(
+            static fn($r) => json_decode((string)$r->body, true)['methodProperties']['FindByString'],
+            $this->http->requests(),
+        ));
+    }
+
+    public function testOneWordWithoutStreetsAsksOnce(): void
+    {
+        $this->http->json(200, ['success' => true, 'data' => [], 'errors' => []]);
+
+        self::assertSame(['streets' => [], 'problem' => null], $this->find('Корищенка'));
+        self::assertCount(1, $this->http->requests());
+    }
+
     public function testTooShortOrTooLongAsksNothing(): void
     {
         self::assertSame(['streets' => [], 'problem' => null], $this->find('Х'));

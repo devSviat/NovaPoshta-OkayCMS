@@ -7,6 +7,7 @@ use Okay\Modules\Sviat\NovaPoshta\Api\NpErrorKind;
 use Okay\Modules\Sviat\NovaPoshta\Api\OldApi\OldApiClient;
 use Okay\Modules\Sviat\NovaPoshta\Quote\AddressCityResolver;
 use Okay\Modules\Sviat\NovaPoshta\Quote\CityRefUnavailable;
+use Okay\Modules\Sviat\NovaPoshta\Waybills\AddressNames;
 
 /**
  * Підказки вулиць для адресної доставки. У новому API немає довідника вулиць (06.11.2026);
@@ -42,7 +43,17 @@ final class StreetSearch
             return ['streets' => [], 'problem' => 'no_city_ref'];
         }
         try {
-            $rows = $this->api->quick(self::TIMEOUT_SECONDS)->call('Address', 'getStreet', ['CityRef' => $cityRef, 'FindByString' => $query, 'Limit' => '10', 'Page' => '1']);
+            $rows = $this->streets($cityRef, $query);
+            // getStreet шукає весь рядок підряд, а «Миколи Корищенка» в довіднику записана як «Корищенка Миколи».
+            $name = AddressNames::streetCore($query);
+            if ($rows === [] && count(AddressNames::words($name)) > 1) {
+                $typed = preg_split("/[^\\p{L}\\d']+/u", $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                usort($typed, static fn(string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+                $rows = array_values(array_filter(
+                    $this->streets($cityRef, $typed[0]),
+                    static fn($row): bool => is_array($row) && AddressNames::hasAllWords((string)($row['Description'] ?? ''), $name),
+                ));
+            }
         } catch (NpApiException $e) {
             return ['streets' => [], 'problem' => $e->kind === NpErrorKind::Rejected ? null : 'unreachable'];
         }
@@ -56,5 +67,11 @@ final class StreetSearch
         }
 
         return ['streets' => $streets, 'problem' => null];
+    }
+
+    /** @throws NpApiException */
+    private function streets(string $cityRef, string $query): array
+    {
+        return $this->api->quick(self::TIMEOUT_SECONDS)->call('Address', 'getStreet', ['CityRef' => $cityRef, 'FindByString' => $query, 'Limit' => '10', 'Page' => '1']);
     }
 }

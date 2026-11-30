@@ -40,10 +40,10 @@ final class WaybillAudit
 
         if ($toDoor) {
             $address = AddressNames::normalize((string)($status['RecipientAddress'] ?? ''));
-            $street = AddressNames::streetCore((string)$draft->street);
             $house = preg_quote(AddressNames::normalize((string)$draft->house), '/');
-            if ($street === '' || !str_contains($address, $street) || !preg_match('/(?<![\p{L}\d])' . $house . '(?![\p{L}\d])/u', $address)) {
-                $add('address', trim($draft->street . ', ' . $draft->house), (string)($status['RecipientAddress'] ?? ''));
+            if (!AddressNames::hasAllWords($address, AddressNames::streetCore((string)$draft->street)) || !preg_match('/(?<![\p{L}\d])' . $house . '(?![\p{L}\d])/u', $address)) {
+                $flat = trim((string)$draft->flat);
+                $add('address', trim($draft->street . ', ' . $draft->house) . ($flat !== '' ? ', кв. ' . $flat : ''), (string)($status['RecipientAddress'] ?? ''));
             }
         } elseif (trim((string)($status['WarehouseRecipient'] ?? '')) === '') {
             // Накладна нового API отримує свій пункт видачі в цій відповіді лише через деякий час після створення (live 07.11.2026).
