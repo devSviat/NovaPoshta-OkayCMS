@@ -204,6 +204,23 @@ class DeliveryFilterHooksTest extends TestCase
         self::assertSame(self::HUB, DeliveryFilterHub::HELPER);
     }
 
+    /**
+     * Справжній active(), без заглушки. Якщо модуль DeliveryFilter встановлено, тест перевіряє гілку «хаб увімкнений»,
+     * а без нього ту саму гілку class_exists = false.
+     */
+    public function testHubActiveOnlyWithFilesAndEnabledModule(): void
+    {
+        $modules = function (bool $enabled): Modules {
+            $modules = $this->createStub(Modules::class);
+            $modules->method('isActiveModule')->willReturnCallback(static fn($vendor, $name): bool => $enabled && $vendor === 'Sviat' && $name === 'DeliveryFilter');
+
+            return $modules;
+        };
+
+        self::assertSame(class_exists(DeliveryFilterHub::HELPER), (new DeliveryFilterHub($modules(true)))->active());
+        self::assertFalse((new DeliveryFilterHub($modules(false)))->active());
+    }
+
     /** Адмінка запускає init() і вимкнених модулів: ланки вимкненого перевізника зареєстровані, але мусять мовчати. */
     public function testDisabledCarrierAddsNothing(): void
     {
