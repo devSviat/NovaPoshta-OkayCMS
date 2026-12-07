@@ -207,13 +207,13 @@
             {if $d->locker}
                 {$seat = $d->seat()}
                 <div class="np-wb__locker">
-                    <span class="heading_label">{$btr->sviat__novaposhta__waybill_locker_seat|escape}</span>
+                    <span class="heading_label np-wb__locker-title">{$btr->sviat__novaposhta__waybill_locker_seat|escape}</span>
                     <div class="np-wb__triple">
-                        <label class="np-wb__field"><span class="text_grey">{$btr->sviat__novaposhta__waybill_seat_length|escape}</span><input class="form-control" inputmode="numeric" data-field="seat_length" value="{$seat[0]|escape}"><span class="np-wb__error" data-for="seat_length"></span></label>
-                        <label class="np-wb__field"><span class="text_grey">{$btr->sviat__novaposhta__waybill_seat_width|escape}</span><input class="form-control" inputmode="numeric" data-field="seat_width" value="{$seat[1]|escape}"><span class="np-wb__error" data-for="seat_width"></span></label>
-                        <label class="np-wb__field"><span class="text_grey">{$btr->sviat__novaposhta__waybill_seat_height|escape}</span><input class="form-control" inputmode="numeric" data-field="seat_height" value="{$seat[2]|escape}"><span class="np-wb__error" data-for="seat_height"></span></label>
+                        <label class="np-wb__field"><span class="np-wb__caption">{$btr->sviat__novaposhta__waybill_seat_length|escape}</span><input class="form-control" inputmode="numeric" data-field="seat_length" value="{$seat[0]|escape}"><span class="np-wb__error" data-for="seat_length"></span></label>
+                        <label class="np-wb__field"><span class="np-wb__caption">{$btr->sviat__novaposhta__waybill_seat_width|escape}</span><input class="form-control" inputmode="numeric" data-field="seat_width" value="{$seat[1]|escape}"><span class="np-wb__error" data-for="seat_width"></span></label>
+                        <label class="np-wb__field"><span class="np-wb__caption">{$btr->sviat__novaposhta__waybill_seat_height|escape}</span><input class="form-control" inputmode="numeric" data-field="seat_height" value="{$seat[2]|escape}"><span class="np-wb__error" data-for="seat_height"></span></label>
                     </div>
-                    <span class="text_grey">{$btr->sviat__novaposhta__waybill_locker_hint|escape}</span>
+                    <span class="np-wb__note-small">{$btr->sviat__novaposhta__waybill_locker_hint|escape}</span>
                 </div>
             {/if}
             <label class="np-wb__field"><span class="heading_label">{$btr->sviat__novaposhta__waybill_description|escape}{np_wb_tip text=$btr->sviat__novaposhta__waybill_description_tip}</span><input class="form-control" data-field="description" maxlength="100" value="{$d->description|escape}"><span class="np-wb__error" data-for="description"></span></label>
