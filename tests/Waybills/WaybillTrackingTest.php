@@ -114,6 +114,89 @@ class WaybillTrackingTest extends TestCase
         self::assertNotNull($this->rows->rows[7]->status_at);
     }
 
+    /**
+     * Повернення їде назад на тій самій накладній: новий API після того, як магазин забрав посилку, показує
+     * 9, і лише історія зберігає відмову.
+     */
+    public function testRefusalInHistoryWinsOverLaterReceived(): void
+    {
+        $this->waybill(15);
+        $item = self::item('20450000000015', 9, 'Отримано');
+        $item['detailsTracking'] = [
+            self::event(7, '2026-11-01T08:00:00.000000Z', 'Прибула до відділення 1'),
+            self::event(103, '2026-11-02T06:04:00.000000Z', 'Одержувач відмовився від посилки'),
+            self::event(102, '2026-11-02T09:08:00.000000Z', 'Повернення'),
+            self::event(5, '2026-11-02T12:00:00.000000Z', 'Виїхала з відділення'),
+            self::event(9, '2026-11-05T10:30:00.000000Z', 'Отримано у відділенні 1', 'now'),
+        ];
+        $this->http->json(200, ['jwt' => F::jwt(self::EXP)]);
+        $this->http->json(200, ['items' => [$item]]);
+
+        $this->tracking()->tick();
+
+        $row = $this->rows->rows[15];
+        self::assertSame(102, $row->status_code);
+        self::assertSame('Повернення', $row->status_text);
+        self::assertSame(new \DateTimeImmutable('2026-11-02T09:08:00Z')->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s'), $row->status_at);
+        self::assertSame([], $this->rows->due(10, 1, '2000-01-01 00:00:00'));
+    }
+
+    /** Переадресація (104) — не відмова: посилку отримує покупець. */
+    public function testRedirectInHistoryKeepsReceived(): void
+    {
+        $this->waybill(16);
+        $item = self::item('20450000000016', 9, 'Отримано');
+        $item['detailsTracking'] = [
+            self::event(104, '2026-11-01T08:00:00.000000Z', 'Змінено місце доставки'),
+            self::event(9, '2026-11-03T10:30:00.000000Z', 'Отримано у відділенні 2', 'now'),
+        ];
+        $this->http->json(200, ['jwt' => F::jwt(self::EXP)]);
+        $this->http->json(200, ['items' => [$item]]);
+
+        $this->tracking()->tick();
+
+        self::assertSame(9, $this->rows->rows[16]->status_code);
+        self::assertSame('Отримано', $this->rows->rows[16]->status_text);
+    }
+
+    /** Запланована подія ще не сталася. */
+    public function testFutureRefusalIsIgnored(): void
+    {
+        $this->waybill(17);
+        $item = self::item('20450000000017', 7, 'Прибуло у відділення');
+        $item['detailsTracking'] = [
+            self::event(7, '2026-11-01T08:00:00.000000Z', 'Прибула до відділення 1', 'now'),
+            self::event(103, '2026-11-08T08:00:00.000000Z', 'Одержувач відмовився від посилки', 'Future'),
+        ];
+        $this->http->json(200, ['jwt' => F::jwt(self::EXP)]);
+        $this->http->json(200, ['items' => [$item]]);
+
+        $this->tracking()->tick();
+
+        self::assertSame(7, $this->rows->rows[17]->status_code);
+    }
+
+    /** Документ повернення без події 102 в історії — теж повернення. */
+    public function testReturnDocumentMeansRefusal(): void
+    {
+        $this->waybill(18);
+        $item = self::item('20450000000018', 9, 'Отримано');
+        $item['detailsTracking'] = [self::event(9, '2026-11-05T10:30:00.000000Z', 'Отримано у відділенні 1', 'now')];
+        $item['createdOnTheBasis'] = [['number' => '20450000099999', 'type' => 'Return', 'createdAt' => '2026-11-02T09:08:00.000000Z']];
+        $this->http->json(200, ['jwt' => F::jwt(self::EXP)]);
+        $this->http->json(200, ['items' => [$item]]);
+
+        $this->tracking()->tick();
+
+        self::assertSame(102, $this->rows->rows[18]->status_code);
+        self::assertStringContainsString('withCreatedOnTheBasis=true', $this->http->requests()[1]->url);
+    }
+
+    private static function event(int $code, string $date, string $name, string $state = 'passed'): array
+    {
+        return ['code' => (string)$code, 'date' => $date, 'eventName' => $name, 'eventStatus' => $state];
+    }
+
     public function testMissingNumberIsLeftAlone(): void
     {
         $this->waybill(5);
