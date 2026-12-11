@@ -22,7 +22,7 @@ final class ApiFixtures
     /** ApiKey, чиє налаштування можна змінити під час тесту через повернене посилання. */
     public static function apiKey(TestCase $test, ?string &$value): ApiKey
     {
-        $settings = (new \ReflectionMethod($test, 'createStub'))->invoke($test, Settings::class);
+        $settings = (new \ReflectionMethod($test, 'createStub'))->invoke(null, Settings::class);
         $settings->method('get')->willReturnCallback(static function (string $name) use (&$value) {
             return $name === ApiKey::SETTING ? $value : null;
         });
