@@ -115,6 +115,8 @@ class Init extends AbstractInit
         $this->addBackendControllerPermission('WaybillAdmin', 'orders');
         $this->registerBackendController('OrderPointAdmin');
         $this->addBackendControllerPermission('OrderPointAdmin', 'orders');
+        $this->registerBackendController('MassWaybillAdmin');
+        $this->addBackendControllerPermission('MassWaybillAdmin', 'orders');
 
         $this->addFrontBlock('front_cart_delivery', 'cart_delivery.tpl');
         $this->addFrontBlock('front_cart_payment', 'cart_cod_fee.tpl');

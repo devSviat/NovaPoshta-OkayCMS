@@ -11,10 +11,12 @@ final readonly class MassReport
      * @param list<array{orderId: int, kind: 'created'|'skipped'|'failed', key: ?string, value: ?string}> $rows
      *     key: мовний ключ без префікса модуля; value: номер накладної або текст Нової Пошти
      * @param int $untouched вибрані замовлення, лишені на наступний запуск (ліміт або бюджет часу)
+     * @param bool $chunked сторінка надсилала замовлення частинами; тоді $untouched — те, що лишилось після зупинки
      */
     public function __construct(
         public array $rows,
         public int $untouched,
+        public bool $chunked = false,
     ) {
     }
 
@@ -30,7 +32,7 @@ final readonly class MassReport
 
     public function toArray(): array
     {
-        return ['rows' => $this->rows, 'untouched' => $this->untouched];
+        return ['rows' => $this->rows, 'untouched' => $this->untouched, 'chunked' => $this->chunked];
     }
 
     /** @return ?self null для всього, що записав не цей клас */
@@ -49,6 +51,6 @@ final readonly class MassReport
             $rows[] = ['orderId' => $row['orderId'], 'kind' => $row['kind'], 'key' => $row['key'], 'value' => $row['value']];
         }
 
-        return new self($rows, $data['untouched']);
+        return new self($rows, $data['untouched'], ($data['chunked'] ?? false) === true);
     }
 }
