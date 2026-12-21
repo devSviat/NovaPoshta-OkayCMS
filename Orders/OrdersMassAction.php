@@ -36,6 +36,29 @@ final class OrdersMassAction
     }
 
     /**
+     * Одна частина вибраних замовлень від сторінки списку (MassWaybillAdmin). Перша частина починає звіт заново,
+     * наступні дописують у нього; список покаже його, коли сторінка перезавантажиться після останньої.
+     *
+     * @param array{ids?: mixed, first?: mixed, total?: mixed} $post
+     * @return ?list<int> замовлення, які ця частина обробила; решту сторінка надішле ще раз. null — запит не прийнято
+     */
+    public function part(array $post, bool $sessionOk, array &$session): ?array
+    {
+        $ids = $post['ids'] ?? null;
+        if (!$sessionOk || !is_array($ids) || $ids === []) {
+            return null;
+        }
+        ignore_user_abort(true);
+        $report = $this->mass->run($ids);
+        $earlier = ($post['first'] ?? null) === '1' ? null : MassReport::fromArray($session[self::SESSION_KEY] ?? null);
+        $rows = array_merge($earlier->rows ?? [], $report->rows);
+        $total = is_string($post['total'] ?? null) && ctype_digit($post['total']) ? (int)$post['total'] : 0;
+        $session[self::SESSION_KEY] = new MassReport($rows, max(0, $total - count($rows)), true)->toArray();
+
+        return array_column($report->rows, 'orderId');
+    }
+
+    /**
      * handle() для поточного запиту. Сток 4.5.3 checkSession() очищає $_POST за хибного токена,
      * тому POST читається до перевірки.
      *
@@ -96,7 +119,11 @@ final class OrdersMassAction
         return [
             'title' => sprintf($text('mass_title'), $report->created(), $report->processed()),
             'rows' => $rows,
-            'untouched' => $report->untouched > 0 ? sprintf($text('mass_untouched'), MassWaybills::LIMIT, $report->untouched) : null,
+            'untouched' => match (true) {
+                $report->untouched === 0 => null,
+                $report->chunked => sprintf($text('mass_stopped'), $report->untouched),
+                default => sprintf($text('mass_untouched'), MassWaybills::LIMIT, $report->untouched),
+            },
         ];
     }
 

@@ -1,1 +1,2 @@
-<option value="sviat_np_create_waybills">{$btr->sviat__novaposhta__mass_action|escape}</option>
+{* Сторінка надсилає вибрані замовлення частинами в MassWaybillAdmin (orders_mass.js); без JS форма йде звичайним POST. *}
+<option value="sviat_np_create_waybills" data-np-mass-url="{$smarty.server.SCRIPT_NAME|escape}?controller=Sviat.NovaPoshta.MassWaybillAdmin" data-np-mass-progress="{$btr->sviat__novaposhta__mass_progress|escape}" data-np-mass-error="{$btr->sviat__novaposhta__mass_error|escape}">{$btr->sviat__novaposhta__mass_action|escape}</option>

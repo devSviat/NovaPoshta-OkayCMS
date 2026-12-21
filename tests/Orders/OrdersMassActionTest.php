@@ -182,4 +182,60 @@ class OrdersMassActionTest extends TestCase
         self::assertSame('накладну 20 4500 0000 0011 створено в НП, але не збережено', $rows[0]['text']);
         self::assertSame('накладна 20 4500 0000 0012. Перевірте кабінет НП.', $rows[1]['text']);
     }
+    private function created(): void
+    {
+        $this->http->json(200, W::fixture('old_save_ok'));
+        $this->http->json(200, ['success' => true, 'data' => [W::fixture('status_cod')], 'errors' => []]);
+    }
+
+    public function testPartWithoutSessionDoesNothing(): void
+    {
+        $session = [];
+
+        self::assertNull($this->action()->part(['ids' => ['990061'], 'first' => '1', 'total' => '1'], false, $session));
+        self::assertSame([], $session);
+        self::assertSame([], $this->http->requests());
+    }
+
+    public function testPartWithoutIdsIsRejected(): void
+    {
+        $session = [];
+
+        self::assertNull($this->action()->part(['ids' => [], 'first' => '1', 'total' => '1'], true, $session));
+        self::assertNull($this->action()->part(['ids' => '990061', 'first' => '1', 'total' => '1'], true, $session));
+        self::assertSame([], $session);
+    }
+
+    public function testPartsAddUpToOneReport(): void
+    {
+        $this->created();
+        $session = ['sviat_np_mass' => ['rows' => [['orderId' => 1, 'kind' => 'created', 'key' => null, 'value' => null]], 'untouched' => 0]];
+
+        self::assertSame([990062], $this->action()->part(['ids' => ['990062'], 'first' => '1', 'total' => '3'], true, $session));
+        self::assertSame([990064], $this->action()->part(['ids' => ['990064'], 'first' => '0', 'total' => '3'], true, $session));
+        $report = OrdersMassAction::take($session);
+
+        self::assertSame([990062, 990064], array_column($report->rows, 'orderId'));
+        self::assertSame(1, $report->untouched);
+        self::assertTrue($report->chunked);
+    }
+
+    public function testFinishedPartsLeaveNothingUntouched(): void
+    {
+        $this->created();
+        $session = [];
+
+        $this->action()->part(['ids' => ['990062', '990064'], 'first' => '1', 'total' => '2'], true, $session);
+
+        self::assertSame(0, OrdersMassAction::take($session)->untouched);
+    }
+
+    public function testStoppedChunkedRunAsksToRestart(): void
+    {
+        $texts = ['mass_title' => '%1$s з %2$s', 'mass_stopped' => 'зупинено; решту %s не чіпали', 'mass_untouched' => 'до %1$s; решту %2$s'];
+
+        $view = OrdersMassAction::view(new MassReport([], 4, true), static fn(string $key): string => $texts[$key]);
+
+        self::assertSame('зупинено; решту 4 не чіпали', $view['untouched']);
+    }
 }
