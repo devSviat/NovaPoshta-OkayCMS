@@ -12,6 +12,9 @@ use Okay\Modules\Sviat\NovaPoshta\Quote\CodKind;
  */
 final class WaybillAudit
 {
+    /** getStatusDocuments обрізає WarehouseRecipient до 99 символів; назви в довіднику — до 100. */
+    private const int POINT_NAME_MAX = 99;
+
     /** @param array<string, mixed> $status один елемент TrackingDocument.getStatusDocuments, запитаний з телефоном отримувача */
     public static function compare(WaybillDraft $draft, array $status): AuditResult
     {
@@ -48,7 +51,7 @@ final class WaybillAudit
         } elseif (trim((string)($status['WarehouseRecipient'] ?? '')) === '') {
             // Накладна нового API отримує свій пункт видачі в цій відповіді лише через деякий час після створення (live 07.11.2026).
             $unchecked[] = 'point';
-        } elseif (!self::same((string)$draft->divisionName, (string)$status['WarehouseRecipient'])) {
+        } elseif (!self::samePoint((string)$draft->divisionName, (string)$status['WarehouseRecipient'])) {
             $add('point', (string)$draft->divisionName, (string)$status['WarehouseRecipient']);
         }
 
@@ -76,6 +79,12 @@ final class WaybillAudit
         }
 
         return new AuditResult($findings === [] ? 'verified' : 'mismatch', $findings, $unchecked);
+    }
+
+    private static function samePoint(string $ordered, string $reported): bool
+    {
+        return self::same($ordered, $reported)
+            || self::same(mb_substr($ordered, 0, self::POINT_NAME_MAX), $reported);
     }
 
     private static function same(string $a, string $b): bool
