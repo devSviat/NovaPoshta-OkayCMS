@@ -76,6 +76,20 @@ class WaybillAuditTest extends TestCase
         self::assertSame(['point'], self::kinds(WaybillAudit::compare(self::codPoint(), $status)));
     }
 
+    /** getStatusDocuments віддає щонайбільше 99 символів назви, а в довіднику вони до 100. */
+    public function testPointNameCutByNovaPoshtaIsTheSamePoint(): void
+    {
+        $name = 'Поштомат "Нова Пошта" №1: вул. Вигадана, 12б корпус 3-4 ЖК Умовний Дім Другий (ТІЛЬКИ ДЛЯ МЕШКАНЦІВ)';
+        self::assertSame(100, mb_strlen($name));
+        $draft = self::codPoint(['divisionName' => $name]);
+        $audit = static fn(string $actual): AuditResult => WaybillAudit::compare($draft, ['WarehouseRecipient' => $actual] + W::fixture('status_cod'));
+
+        self::assertSame('verified', $audit(mb_substr($name, 0, 99))->status);
+        self::assertSame('verified', $audit($name)->status);
+        self::assertSame(['point'], self::kinds($audit(mb_substr($name, 0, 98))));
+        self::assertSame(['point'], self::kinds($audit(mb_substr(str_replace('№1:', '№2:', $name), 0, 99))));
+    }
+
     public function testOtherCity(): void
     {
         self::assertSame(['city'], self::kinds(WaybillAudit::compare(self::codPoint(), ['CityRecipient' => 'Бровари'] + W::fixture('status_cod'))));
